@@ -23,6 +23,7 @@ const elements = {
   close: document.querySelector("#close-file"),
   name: document.querySelector("#document-name"),
   stage: document.querySelector("#page-stage"),
+  resetZoomButton: document.querySelector("#reset-zoom"),
   wrap: document.querySelector("#page-wrap"),
   canvas: document.querySelector("#pdf-canvas"),
   loading: document.querySelector("#loading"),
@@ -338,6 +339,8 @@ function applyZoomTransform() {
   const zoomed = isZoomed();
   elements.wrap.classList.toggle("is-zoomed", zoomed);
   elements.wrap.style.transform = zoomed ? `translate3d(${panX}px, ${panY}px, 0) scale(${zoomScale})` : "";
+  // Outside the transformed page: this control stays reachable after a pinch.
+  if (elements.resetZoomButton) elements.resetZoomButton.hidden = !zoomed;
 }
 
 function resetZoom() {
@@ -346,6 +349,7 @@ function resetZoom() {
   panY = 0;
   touchMode = null;
   suppressTap = false;
+  lastTapTime = 0;
   applyZoomTransform();
 }
 
@@ -977,6 +981,7 @@ elements.close.addEventListener("click", returnHome);
 elements.selectAndContinue.addEventListener("click", selectAndContinue);
 elements.selectFeatured.addEventListener("click", selectFeaturedAndContinue);
 elements.continue.addEventListener("click", () => changePage(1));
+elements.resetZoomButton?.addEventListener("click", resetZoom);
 elements.shareImages?.addEventListener("click", shareSelectedPages);
 bindDownloadSelected(elements.downloadSelected, {
   getSelectedPages: () => selectedPages,
@@ -1009,7 +1014,13 @@ elements.clearCache?.addEventListener("click", async () => {
   window.location.replace(url);
 });
 
+// Keep Safari's viewport pinch gesture from taking over the PDF's custom zoom.
+// All other parts of the PWA retain their normal browser accessibility controls.
+elements.stage.addEventListener("gesturestart", (event) => event.preventDefault(), { passive: false });
+elements.stage.addEventListener("gesturechange", (event) => event.preventDefault(), { passive: false });
+
 elements.stage.addEventListener("touchstart", (event) => {
+  if (event.target.closest?.("#reset-zoom")) return;
   if (pendingSession) return;
   if (event.touches.length >= 2) {
     beginPinch(event.touches[0], event.touches[1]);
@@ -1049,6 +1060,7 @@ elements.stage.addEventListener("touchmove", (event) => {
 }, { passive: false });
 
 elements.stage.addEventListener("touchend", (event) => {
+  if (event.target.closest?.("#reset-zoom")) return;
   if (event.touches.length === 1) {
     const [touch] = event.touches;
     touchMode = "single";
