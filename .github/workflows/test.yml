@@ -1,0 +1,26 @@
+name: Probas do visor e compatibilidade móbil
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Comprobar sintaxe
+        run: |
+          node --check app.js
+          node --check mobile-compat.js
+          node --check prepare-send.js
+          node --check service-worker.js
+      - name: Executar probas
+        run: node --test
