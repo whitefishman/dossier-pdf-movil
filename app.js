@@ -1,5 +1,6 @@
 import { createPrepareSend } from "./prepare-send.js?v=21";
 import { bindDownloadSelected } from "./download-selected.js?v=19";
+import { isAppleMobileDevice, shouldPreloadAdjacentPages, limitedDevicePixelRatio, canShareJpegs } from "./mobile-compat.js?v=23";
 
 const PDFJS_VERSION = "4.10.38";
 const PDFJS_BASE_URL = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build`;
@@ -8,6 +9,9 @@ const SESSION_STORAGE_KEY = "dossier-pdf-last-session";
 // memory and rendering cost of the full-resolution download image.
 const THUMBNAIL_MAX_WIDTH = 900;
 const THUMBNAIL_MAX_HEIGHT = 1260;
+const IS_IOS = isAppleMobileDevice(navigator);
+const IOS_SHARE_LIMIT = 20;
+const IOS_SHARE_MAX_BYTES = 40 * 1024 * 1024;
 
 let pdfjsLib = null;
 let pdfJsLoadPromise = null;
@@ -44,6 +48,8 @@ const elements = {
   prepareProgressText: document.querySelector("#send-review-progress-text"),
   backToReader: document.querySelector("#back-to-reader"),
   confirmDownload: document.querySelector("#confirm-download"),
+  shareImages: document.querySelector("#share-images"),
+  diagnosticRender: document.querySelector("#diagnostic-render"),
   sessionRestore: document.querySelector("#session-restore"),
   restoreSession: document.querySelector("#restore-session"),
   discardSession: document.querySelector("#discard-session"),
@@ -96,6 +102,8 @@ let isExporting = false;
 let currentFileIdentity = null;
 let pendingSession = null;
 let prepareSendController = null;
+let activePdfSize = 0;
+let shareBatch = null;
 
 async function loadPdfJs() {
   if (pdfjsLib) {
@@ -144,6 +152,7 @@ async function openPdf(file) {
   try {
     validatePdfFile(file);
     await closeDocument();
+    activePdfSize = file.size;
     const [library, buffer] = await Promise.all([loadPdfJs(), file.arrayBuffer()]);
     if (loadSequence !== fileLoadSequence) return;
 
@@ -191,6 +200,11 @@ function reportDiagnosticError(error) {
 
 function setOptionalText(element, text) {
   if (element) element.textContent = text;
+}
+
+function resetShareBatch() {
+  shareBatch = null;
+  if (elements.shareImages) elements.shareImages.textContent = "Preparar para compartir";
 }
 
 function getSafeFileName(fileName) {
@@ -379,7 +393,12 @@ function getPageViewport(page) {
   const availableWidth = elements.stage.clientWidth - parseFloat(stageStyles.paddingLeft) - parseFloat(stageStyles.paddingRight);
   const availableHeight = elements.stage.clientHeight - parseFloat(stageStyles.paddingTop) - parseFloat(stageStyles.paddingBottom);
   const displayScale = Math.min(availableWidth / baseViewport.width, availableHeight / baseViewport.height);
-  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelRatio = limitedDevicePixelRatio(
+    window.devicePixelRatio || 1,
+    baseViewport.width * displayScale,
+    baseViewport.height * displayScale,
+    IS_IOS,
+  );
   return {
     pixelRatio,
     viewport: page.getViewport({ scale: displayScale * pixelRatio }),
@@ -406,6 +425,7 @@ function pruneAdjacentPageCache() {
 }
 
 function cacheVisiblePage() {
+  if (!shouldPreloadAdjacentPages(IS_IOS, activePdfSize)) return;
   if (renderedPageNumber !== currentPage || !elements.canvas.width || adjacentPageCache.has(currentPage)) return;
   const canvas = document.createElement("canvas");
   canvas.width = elements.canvas.width;
@@ -428,6 +448,7 @@ function showCachedPage(cachedPage) {
 }
 
 async function preloadAdjacentPages(sequence) {
+  if (!shouldPreloadAdjacentPages(IS_IOS, activePdfSize)) return;
   for (const pageNumber of [currentPage - 1, currentPage + 1]) {
     if (sequence !== renderSequence || !pdfDocument || pageNumber < 1 || pageNumber > pdfDocument.numPages || adjacentPageCache.has(pageNumber)) continue;
 
@@ -464,6 +485,9 @@ async function preloadAdjacentPages(sequence) {
 async function renderPage(direction = 0) {
   if (!pdfDocument) return;
   const sequence = ++renderSequence;
+  const requestedPage = currentPage;
+  const startedAt = performance.now();
+  setOptionalText(elements.diagnosticRender, `Páxina ${requestedPage}: debuxando…`);
   setLoading(true);
   clearError();
 
@@ -494,7 +518,9 @@ async function renderPage(direction = 0) {
       await renderTask.promise;
       renderTask = null;
     }
-    renderedPageNumber = currentPage;
+    if (sequence !== renderSequence) return;
+    renderedPageNumber = requestedPage;
+    setOptionalText(elements.diagnosticRender, `Páxina ${requestedPage}: lista (${Math.round(performance.now() - startedAt)} ms)`);
     if (isZoomed()) applyZoomTransform();
     pruneAdjacentPageCache();
     elements.current.textContent = currentPage;
@@ -506,6 +532,7 @@ async function renderPage(direction = 0) {
     if (error?.name !== "RenderingCancelledException") {
       console.error(error);
       reportDiagnosticError(error);
+      setOptionalText(elements.diagnosticRender, `Páxina ${requestedPage}: erro`);
       showError("Produciuse un erro ao debuxar esta páxina.");
     }
   } finally {
@@ -677,6 +704,113 @@ function yieldToMainThread() {
   return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 }
 
+// iOS Safari can block programmatic downloads from an installed PWA.
+// Generate JPEG Files first, then share on a SECOND tap so Web Share receives
+// a fresh user activation. The PDF and JPGs remain on this device.
+async function shareSelectedPages() {
+  if (!IS_IOS || !elements.shareImages || !pdfDocument || isExporting) return;
+  const pages = prepareSendController.getPages();
+  if (!pages.length) return;
+
+  if (shareBatch && shareBatch.identity === currentFileIdentity &&
+      shareBatch.pages.length === pages.length &&
+      shareBatch.pages.every((page, index) => page === pages[index])) {
+    if (!navigator.canShare({ files: shareBatch.files })) {
+      setOptionalText(elements.prepareProgressText, "Este iPhone non admite compartir este lote. Usa a descarga desde Safari.");
+      return;
+    }
+    elements.shareImages.disabled = true;
+    try {
+      // This call must be initiated by the user's click, not by an async render completion.
+      await navigator.share({ files: shareBatch.files });
+      setOptionalText(elements.prepareProgressText, "Menú de compartir pechado.");
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        reportDiagnosticError(error);
+        setOptionalText(elements.prepareProgressText, `Non se puido compartir: ${error?.message || String(error)}`);
+      }
+    } finally {
+      elements.shareImages.disabled = false;
+    }
+    return;
+  }
+
+  if (pages.length > IOS_SHARE_LIMIT) {
+    elements.prepareProgress.hidden = false;
+    setOptionalText(elements.prepareProgressText, `Para compartir en iPhone, escolle ata ${IOS_SHARE_LIMIT} páxinas por lote.`);
+    return;
+  }
+
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) {
+    reportDiagnosticError(new Error("Non se puido crear o lenzo para compartir."));
+    return;
+  }
+
+  const files = [];
+  const orderWidth = Math.max(2, String(pages.length).length);
+  const datePrefix = getLocalDatePrefix(new Date());
+  isExporting = true;
+  elements.shareImages.disabled = true;
+  elements.prepareProgress.hidden = false;
+  elements.prepareProgressBar.max = pages.length;
+  elements.prepareProgressBar.value = 0;
+  prepareSendController.setExporting(true);
+  updateControls();
+
+  try {
+    for (let index = 0; index < pages.length; index++) {
+      const pageNumber = pages[index];
+      setOptionalText(elements.prepareProgressText, `Preparando imaxe ${index + 1} de ${pages.length}…`);
+      let page = null;
+      try {
+        page = await pdfDocument.getPage(pageNumber);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.min(
+          2, 2400 / Math.max(baseViewport.width, baseViewport.height),
+          Math.sqrt(6_000_000 / (baseViewport.width * baseViewport.height)),
+        );
+        const viewport = page.getViewport({ scale });
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: context, viewport }).promise;
+        const blob = await canvasToJpeg(canvas);
+        const orderPrefix = String(index + 1).padStart(orderWidth, "0");
+        const filename = `${datePrefix}_${orderPrefix}_paxina-${pageNumber}.jpg`;
+        files.push(new File([blob], filename, { type: "image/jpeg" }));
+        if (files.reduce((total, file) => total + file.size, 0) > IOS_SHARE_MAX_BYTES) {
+          throw new Error("O lote supera os 40 MB para compartir. Selecciona menos páxinas.");
+        }
+        elements.prepareProgressBar.value = index + 1;
+      } finally {
+        page?.cleanup();
+        canvas.width = 1;
+        canvas.height = 1;
+      }
+    }
+    if (!navigator.canShare({ files })) {
+      throw new Error("Este iPhone non permite compartir todas esas imaxes xuntas. Proba con menos páxinas.");
+    }
+    shareBatch = { pages: [...pages], files, identity: currentFileIdentity };
+    elements.shareImages.textContent = `Compartir ${files.length} imaxe${files.length === 1 ? "" : "s"}`;
+    setOptionalText(elements.prepareProgressText, "Imaxes preparadas. Preme Compartir para abrir o menú do iPhone.");
+  } catch (error) {
+    resetShareBatch();
+    reportDiagnosticError(error);
+    setOptionalText(elements.prepareProgressText, `Erro: ${error?.message || String(error)}`);
+  } finally {
+    canvas.width = 1;
+    canvas.height = 1;
+    isExporting = false;
+    elements.shareImages.disabled = false;
+    prepareSendController.setExporting(false);
+    updateControls();
+  }
+}
+
 async function downloadSelectedPages(pages) {
   if (!pdfDocument || pages.length === 0 || isExporting) return;
   const datePrefix = getLocalDatePrefix(new Date());
@@ -761,6 +895,8 @@ function clearError() {
 
 async function closeDocument() {
   renderSequence++;
+  activePdfSize = 0;
+  resetShareBatch();
   resetZoom();
   prepareSendController?.dispose();
   if (renderTask) {
@@ -812,17 +948,24 @@ prepareSendController = createPrepareSend({
     setOptionalText(elements.diagnosticPreviewError, lastError);
   },
   onOrderChanged: (pages) => {
+    resetShareBatch();
     const featuredSet = new Set(featuredPages);
     featuredPages = pages.filter((page) => featuredSet.has(page));
     selectedPages = new Set(pages);
     updateSelectionCount(); saveCurrentSession();
   },
   onBack: () => {
+    resetShareBatch();
     elements.reader.hidden = false;
     updateSelectionCount(); updateSelectedState();
   },
   onDownload: downloadSelectedPages,
 });
+
+document.body.classList.toggle("ios-device", IS_IOS);
+if (elements.shareImages) {
+  elements.shareImages.hidden = !(IS_IOS && canShareJpegs(navigator, typeof File === "function" ? File : null));
+}
 
 elements.fileInput.addEventListener("change", (event) => {
   setOptionalText(elements.diagnosticChange, `Disparado (${new Date().toLocaleTimeString("gl-ES")})`);
@@ -834,6 +977,7 @@ elements.close.addEventListener("click", returnHome);
 elements.selectAndContinue.addEventListener("click", selectAndContinue);
 elements.selectFeatured.addEventListener("click", selectFeaturedAndContinue);
 elements.continue.addEventListener("click", () => changePage(1));
+elements.shareImages?.addEventListener("click", shareSelectedPages);
 bindDownloadSelected(elements.downloadSelected, {
   getSelectedPages: () => selectedPages,
   canOpen: () => Boolean(pdfDocument) && !isExporting,
