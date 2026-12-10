@@ -44,6 +44,31 @@ jobs:
           node --check service-worker.js
           printf '{"commit":"%s","branch":"%s"}\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" > deployment-version.json
 
+      # Publica unicamente os activos de probas nun subdirectorio.
+      # O código e os recursos da aplicación pública na raíz quedan intactos.
+      - name: Descargar a rama de probas iOS
+        uses: actions/checkout@v4
+        with:
+          ref: feature/ios-27-compatibility
+          path: .ios-preview-source
+          persist-credentials: false
+
+      - name: Preparar versión de probas para iPhone
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p beta-ios
+          for file in index.html app.js styles.css prepare-send.css prepare-send.js download-selected.js mobile-compat.js manifest.webmanifest service-worker.js; do
+            cp ".ios-preview-source/$file" "beta-ios/$file"
+          done
+          cp -R .ios-preview-source/icons beta-ios/icons
+          node --check beta-ios/app.js
+          node --check beta-ios/mobile-compat.js
+          node --check beta-ios/prepare-send.js
+          node --check beta-ios/service-worker.js
+          printf '{"branch":"feature/ios-27-compatibility","commit":"%s"}\n' "$(git -C .ios-preview-source rev-parse HEAD)" > beta-ios/deployment-version.json
+          rm -rf .ios-preview-source
+
       - name: Preparar los archivos
         uses: actions/upload-pages-artifact@v3
         with:
