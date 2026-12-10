@@ -11,8 +11,8 @@
     <link rel="icon" href="./icons/favicon-16x16.png" type="image/png" sizes="16x16" />
     <link rel="shortcut icon" href="./icons/favicon.ico" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" sizes="180x180" />
-    <link rel="stylesheet" href="./styles.css?v=15" />
-    <link rel="stylesheet" href="./prepare-send.css?v=22" />
+    <link rel="stylesheet" href="./styles.css?v=24" />
+    <link rel="stylesheet" href="./prepare-send.css?v=23" />
     <title>Dossier Xa!</title>
   </head>
   <body>
@@ -65,6 +65,7 @@
             <canvas id="pdf-canvas" aria-label="Páxina do documento"></canvas>
           </div>
           <span id="selection-position-status" class="selection-position-status" hidden></span>
+          <button id="reset-zoom" class="reset-zoom" type="button" hidden aria-label="Volver ao tamaño normal">Tamaño normal</button>
           <div id="error-message" class="error-message" role="alert" aria-live="assertive" hidden>
             <strong>Non se puido abrir o documento</strong>
             <span id="error-detail"></span>
@@ -122,6 +123,7 @@
           <div class="send-review__actions">
             <button id="back-to-reader" type="button">Volver</button>
             <button id="confirm-download" type="button">Descargar imaxes</button>
+            <button id="share-images" type="button" hidden>Preparar para compartir</button>
           </div>
         </div>
       </section>
@@ -147,6 +149,7 @@
           <div><dt>PDF.js</dt><dd id="diagnostic-pdfjs">Pendente</dd></div>
           <div><dt>getDocument()</dt><dd id="diagnostic-document">Non iniciado</dd></div>
           <div><dt>Páxinas</dt><dd id="diagnostic-pages">—</dd></div>
+          <div><dt>Renderizado</dt><dd id="diagnostic-render">Sen iniciar</dd></div>
           <div><dt>Miniaturas solicitadas</dt><dd id="diagnostic-previews-requested">0</dd></div>
           <div><dt>Miniaturas completadas</dt><dd id="diagnostic-previews-completed">0</dd></div>
           <div><dt>Miniaturas fallidas</dt><dd id="diagnostic-previews-failed">0</dd></div>
@@ -156,6 +159,6 @@
       </aside>
     </main>
 
-    <script type="module" src="./app.js?v=22"></script>
+    <script type="module" src="./app.js?v=24"></script>
   </body>
 </html>
