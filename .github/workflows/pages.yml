@@ -2,7 +2,7 @@ name: Publicar en GitHub Pages
 
 on:
   push:
-    branches: [main, feature/ios-27-compatibility]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -21,10 +21,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar o código estable da rama main
+      - name: Descargar el repositorio
         uses: actions/checkout@v4
-        with:
-          ref: main
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
