@@ -22,7 +22,12 @@
 .send-sheet__controls button:disabled { color: #8b949b; background: #f5f6f7; opacity: .65; }
 .send-review__bottom { position: absolute; z-index: 2; right: 0; bottom: 0; left: 0; padding: 9px 11px max(11px,env(safe-area-inset-bottom)); background: rgba(255,255,255,.97); border-top: 1px solid rgba(17,17,17,.14); box-shadow: 0 -5px 18px rgba(17,17,17,.08); }
 .send-review__progress { display: grid; grid-template-columns: 1fr auto; gap: 7px; margin-bottom: 7px; color: #5b6470; font-size: 10px; }.send-review__progress progress { width: 100%; accent-color: #007bc4; }
-.send-review__actions { display: grid; grid-template-columns: 1fr 1.55fr; gap: 8px; }.send-review__actions button { min-height: 50px; border: 1px solid #007bc4; border-radius: 7px; color: #007bc4; background: #fff; font-weight: 780; }.send-review__actions button:last-child { color: #fff; background: #007bc4; }.send-review__actions button:disabled { opacity: .45; }
+.send-review__actions { display: grid; grid-template-columns: 1fr 1.55fr; gap: 8px; }
+.send-review__actions button { min-height: 50px; border: 1px solid #007bc4; border-radius: 7px; color: #007bc4; background: #fff; font-weight: 780; }
+.send-review__actions #confirm-download, .send-review__actions #share-images { color: #fff; background: #007bc4; }
+.send-review__actions #share-images { grid-column: 1 / -1; }
+.send-review__actions button:disabled { opacity: .45; }
+.ios-device .send-review__list { padding-bottom: calc(192px + env(safe-area-inset-bottom)); }
 .send-review__empty { grid-column: 1/-1; color: #5b6470; text-align: center; }
 .send-page-editor { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: #171a1d; }
 .send-page-editor::backdrop { background: #171a1d; }
