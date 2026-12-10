@@ -39,6 +39,11 @@ evitar bloqueos. Por tanto, algunhas páxinas poden tardar máis en aparecer
 despois de premer **Continuar**. No panel **Diagnóstico** pódese ver que
 páxina se está a debuxar e o tempo empregado.
 
+Ao ampliar unha páxina cos dedos aparece o botón **Tamaño normal** na
+esquina superior dereita do visor. Úsao para recuperar o tamaño inicial sen
+recargar nin perder a selección. Tamén se pode volver ao tamaño normal
+xuntando os dedos ou con dobre toque na páxina.
+
 A aplicación continúa funcionando en Android cos controis e as descargas
 habituais. A compatibilidade con iOS require validación práctica no iPhone;
 as probas automatizadas non substitúen esa comprobación.
