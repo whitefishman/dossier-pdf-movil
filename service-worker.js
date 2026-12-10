@@ -1,11 +1,12 @@
-const CACHE_NAME = "dossier-pdf-v22";
+const CACHE_NAME = "dossier-pdf-v23";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css?v=15",
-  "./app.js?v=22",
+  "./app.js?v=23",
   "./download-selected.js?v=19",
-  "./prepare-send.css?v=22",
+  "./mobile-compat.js?v=23",
+  "./prepare-send.css?v=23",
   "./prepare-send.js?v=21",
   "./manifest.webmanifest",
   "./icons/dossier-xa-icon.svg",
