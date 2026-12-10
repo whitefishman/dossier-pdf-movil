@@ -21,6 +21,28 @@ A aplicación garda localmente a páxina actual, a selección e a súa orde. Ao
 volver abrir o mesmo PDF ofrece **Restaurar sesión** ou empezar de novo; o PDF
 en si non queda gardado.
 
+## Compatibilidade con iPhone (iOS 27)
+
+No iPhone, abre Dossier Xa! en **Safari**, escolle o PDF desde **Arquivos**
+e usa os xestos ou os botóns para seleccionar as páxinas.
+
+Na pantalla **Preparar envío**, ademais de **Descargar imaxes**, podes usar
+**Preparar para compartir**. A aplicación xera os JPG localmente, sen enviar
+o documento a ningún servidor. Cando remate, **preme unha segunda vez**
+en **Compartir imaxes**: aparecerá o menú nativo de iOS, no que poderás
+escoller Arquivos, WhatsApp ou outra aplicación compatible. A segunda
+pulsación é necesaria para que Safari autorice abrir o menú de compartir.
+O lote está limitado a 20 imaxes e 40 MB para evitar esgotar a memoria.
+
+En iOS e cos PDF grandes desactívase a precarga de páxinas adxacentes para
+evitar bloqueos. Por tanto, algunhas páxinas poden tardar máis en aparecer
+despois de premer **Continuar**. No panel **Diagnóstico** pódese ver que
+páxina se está a debuxar e o tempo empregado.
+
+A aplicación continúa funcionando en Android cos controis e as descargas
+habituais. A compatibilidade con iOS require validación práctica no iPhone;
+as probas automatizadas non substitúen esa comprobación.
+
 ## Instalar como PWA
 
 Abre a aplicación nun navegador compatible e usa **Instalar aplicación** ou
