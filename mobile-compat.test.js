@@ -34,3 +34,15 @@ test("file sharing requires a valid feature-detected file", () => {
   assert.equal(canShareJpegs({ share() {}, canShare() { return false; } }, FakeFile), false);
   assert.equal(canShareJpegs({ share() {}, canShare() { throw new Error("blocked"); } }, FakeFile), false);
 });
+
+test("zoom reset is always reachable outside the transformed PDF page", () => {
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+  assert.match(html, /id="reset-zoom"[^>]+hidden/);
+  assert.match(app, /resetZoomButton: document\.querySelector\("#reset-zoom"\)/);
+  assert.match(app, /resetZoomButton\.hidden = !zoomed/);
+  assert.match(app, /resetZoomButton\?\.addEventListener\("click", resetZoom\)/);
+  assert.match(app, /addEventListener\("gesturestart", \(event\) => event\.preventDefault\(\), \{ passive: false \}\)/);
+  assert.match(css, /\.reset-zoom\s*\{[^}]*position:\s*absolute;[^}]*z-index:/);
+});
