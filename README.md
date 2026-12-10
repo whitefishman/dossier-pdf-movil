@@ -34,6 +34,16 @@ O botón **🐞 Diagnóstico** mostra información do arquivo, carga de PDF.js,
 renderizado de miniaturas e erros. **Borrar caché e recargar** permite resolver
 problemas despois dunha actualización.
 
+## Versión de probas para iPhone
+
+A revisión de compatibilidade iOS está dispoñible nun subdirectorio illado:
+<https://whitefishman.github.io/dossier-pdf-movil/beta-ios/>.
+
+O código de produción permanece na raíz do sitio; as modificacións experimentais
+seguen na rama `feature/ios-27-compatibility` ata completar a validación en
+dispositivos reais. Na revisión iOS engadiuse un botón **Tamaño normal** para
+saír da ampliación sen recargar o documento.
+
 ## Desenvolvemento e despregamento
 
 É unha aplicación estática sen compilación. Para probala en local (PDF.js e o
